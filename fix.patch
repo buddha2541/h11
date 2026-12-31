@@ -1,0 +1,48 @@
+diff --git a/h11/_abnf.py b/h11/_abnf.py
+index 933587f..84142a0 100644
+--- a/h11/_abnf.py
++++ b/h11/_abnf.py
+@@ -52,7 +52,7 @@ field_name = token
+ # We still don't allow NUL or whitespace, because those are often treated as
+ # meta-characters and letting them through can lead to nasty issues like SSRF.
+ vchar = r"[\x21-\x7e]"
+-vchar_or_obs_text = r"[^\x00\s]"
++vchar_or_obs_text = r"[^\x00\t\n\r ]"
+ field_vchar = vchar_or_obs_text
+ field_content = r"{field_vchar}+(?:[ \t]+{field_vchar}+)*".format(**globals())
+ 
+diff --git a/h11/tests/test_events.py b/h11/tests/test_events.py
+index d691545..f83a11d 100644
+--- a/h11/tests/test_events.py
++++ b/h11/tests/test_events.py
+@@ -55,7 +55,7 @@ def test_events() -> None:
+         )
+ 
+     # Header values are validated
+-    for bad_char in "\x00\r\n\f\v":
++    for bad_char in "\x00\r\n":
+         with pytest.raises(LocalProtocolError):
+             req = Request(
+                 method="GET",
+diff --git a/h11/tests/test_headers.py b/h11/tests/test_headers.py
+index b57274c..6e23667 100644
+--- a/h11/tests/test_headers.py
++++ b/h11/tests/test_headers.py
+@@ -15,6 +15,10 @@ def test_normalize_and_validate() -> None:
+     assert normalize_and_validate([("foo", "bar")]) == [(b"foo", b"bar")]
+     assert normalize_and_validate([(b"foo", b"bar")]) == [(b"foo", b"bar")]
+ 
++    # The Fetch standard permits vertical tab and form-feed in field values.
++    assert normalize_and_validate([("foo", b"a\vb")]) == [(b"foo", b"a\vb")]
++    assert normalize_and_validate([("foo", b"a\fb")]) == [(b"foo", b"a\fb")]
++
+     # no leading/trailing whitespace in names
+     with pytest.raises(LocalProtocolError):
+         normalize_and_validate([(b"foo ", "bar")])
+diff --git a/newsfragments/97.bugfix.rst b/newsfragments/97.bugfix.rst
+new file mode 100644
+index 0000000..c58f35c
+--- /dev/null
++++ b/newsfragments/97.bugfix.rst
+@@ -0,0 +1 @@
++Allowed vertical tab and form-feed characters in header values, as specified by the WHATWG Fetch standard.
